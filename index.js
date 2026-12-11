@@ -1296,6 +1296,7 @@ const quotes = [
 const bot = new TelegramBot(TOKEN, { polling: true });
 
 // Поиск цитат через @CitatnikStatham_Bot в любых чатах
+
 bot.on('inline_query', async (query) => {
   const search = (query.query || '')
     .toLowerCase()
@@ -1308,7 +1309,17 @@ bot.on('inline_query', async (query) => {
 
   let found = [];
 
-  if (search) {
+  if (!search) {
+    // Каждый раз перемешиваем все цитаты
+    found = quotes.map((quote, index) => ({ quote, index }));
+
+    for (let i = found.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [found[i], found[j]] = [found[j], found[i]];
+    }
+
+    found = found.slice(0, 50);
+  } else {
     found = quotes
       .map((quote, index) => ({ quote, index }))
       .filter(({ quote }) => {
@@ -1336,9 +1347,11 @@ bot.on('inline_query', async (query) => {
           return words.every(word => normalized.includes(word));
         });
     }
+
+    found = found.slice(0, 50);
   }
 
-  const results = found.slice(0, 50).map(({ quote, index }) => ({
+  const results = found.map(({ quote, index }) => ({
     type: 'article',
     id: String(index),
     title: quote.slice(0, 250),
@@ -1347,12 +1360,11 @@ bot.on('inline_query', async (query) => {
     }
   }));
 
-  if (results.length === 0 && search) {
+  if (results.length === 0) {
     results.push({
       type: 'article',
       id: 'not-found',
       title: 'Ничего не найдено 😢',
-      description: 'Попробуй другое слово',
       input_message_content: {
         message_text: 'Стейтем пока не нашёл цитату по этому запросу 😎'
       }
@@ -1368,44 +1380,3 @@ bot.on('inline_query', async (query) => {
     console.error('Ошибка Inline Query:', error);
   }
 });
-
-function randomQuote() {
-  return quotes[Math.floor(Math.random() * quotes.length)];
-}
-
-bot.onText(/\/start/, (msg) => {
-  bot.sendMessage(
-    msg.chat.id,
-    'Привет! Я бот с цитатами Джейсона Стетхема.\n\n' +
-      'Команды:\n' +
-      '/quote — случайная цитата\n' +
-      'или просто напиши что-нибудь — пришлю цитату.'
-  );
-});
-
-bot.onText(/\/quote/, (msg) => {
-  bot.sendMessage(msg.chat.id, randomQuote());
-});
-
-bot.on('message', (msg) => {
-  const text = msg.text || '';
-  if (text.startsWith('/')) return;
-  bot.sendMessage(msg.chat.id, randomQuote());
-});
-
-// HTTP-сервер для Render
-const PORT = process.env.PORT || 3000;
-
-http
-  .createServer((req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/plain; charset=utf-8'
-    });
-    res.end('Bot is running');
-  })
-  .listen(PORT, () => {
-    console.log(`HTTP server listening on port ${PORT}`);
-  });
-
-console.log(`Загружено цитат: ${quotes.length}`);
-console.log('Бот запущен');

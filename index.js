@@ -1382,7 +1382,3 @@ bot.on('inline_query', async (query) => {
     console.error('Ошибка Inline Query:', error);
   }
 });
-  } catch (error) {
-    console.error('Ошибка Inline Query:', error);
-  }
-});

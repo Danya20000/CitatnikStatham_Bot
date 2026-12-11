@@ -1292,7 +1292,82 @@ const quotes = [
     "«У кого правда - тот и правей» (с) Джейсон Стетхем"
 ];
 
+
 const bot = new TelegramBot(TOKEN, { polling: true });
+
+// Поиск цитат через @CitatnikStatham_Bot в любых чатах
+bot.on('inline_query', async (query) => {
+  const search = (query.query || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = search.split(' ').filter(Boolean);
+
+  let found = [];
+
+  if (search) {
+    found = quotes
+      .map((quote, index) => ({ quote, index }))
+      .filter(({ quote }) => {
+        const normalized = quote
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return normalized.includes(search);
+      });
+
+    if (found.length === 0) {
+      found = quotes
+        .map((quote, index) => ({ quote, index }))
+        .filter(({ quote }) => {
+          const normalized = quote
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          return words.every(word => normalized.includes(word));
+        });
+    }
+  }
+
+  const results = found.slice(0, 50).map(({ quote, index }) => ({
+    type: 'article',
+    id: String(index),
+    title: quote.slice(0, 250),
+    input_message_content: {
+      message_text: quote
+    }
+  }));
+
+  if (results.length === 0 && search) {
+    results.push({
+      type: 'article',
+      id: 'not-found',
+      title: 'Ничего не найдено 😢',
+      description: 'Попробуй другое слово',
+      input_message_content: {
+        message_text: 'Стейтем пока не нашёл цитату по этому запросу 😎'
+      }
+    });
+  }
+
+  try {
+    await bot.answerInlineQuery(query.id, results, {
+      cache_time: 0,
+      is_personal: true
+    });
+  } catch (error) {
+    console.error('Ошибка Inline Query:', error);
+  }
+});
 
 function randomQuote() {
   return quotes[Math.floor(Math.random() * quotes.length)];
@@ -1314,15 +1389,18 @@ bot.onText(/\/quote/, (msg) => {
 
 bot.on('message', (msg) => {
   const text = msg.text || '';
-  if (text.startsWith('/')) return; // команды обработаны выше
+  if (text.startsWith('/')) return;
   bot.sendMessage(msg.chat.id, randomQuote());
 });
 
-// Простой HTTP-сервер, чтобы хостинги (Render/Railway и т.п.) видели живой процесс
+// HTTP-сервер для Render
 const PORT = process.env.PORT || 3000;
+
 http
   .createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8'
+    });
     res.end('Bot is running');
   })
   .listen(PORT, () => {

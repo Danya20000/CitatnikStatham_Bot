@@ -1293,6 +1293,7 @@ const quotes = [
 ];
 
 
+
 const bot = new TelegramBot(TOKEN, { polling: true });
 
 // Диагностика подключения Telegram
@@ -1425,7 +1426,3 @@ http.createServer((req, res) => {
 
 console.log(`Загружено цитат: ${quotes.length}`);
 console.log('Бот запущен');
-
-
-
-        

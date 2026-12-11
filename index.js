@@ -296,6 +296,49 @@ function findQuotes(message) {
   return fallbackQuotes;
 }
 
+// Отдельная база из 150 цитат для Inline Mode
+const inlineQuotes = Object.values(categories).flatMap(category => category.quotes);
+
+// Обработка запросов вида @CitatnikStatham_Bot деньги
+bot.on('inline_query', async (query) => {
+  const searchText = (query.query || '').trim();
+
+  const foundQuotes = searchText
+    ? findQuotes(searchText)
+    : inlineQuotes;
+
+  const quotes = foundQuotes === fallbackQuotes
+    ? inlineQuotes
+    : foundQuotes;
+
+  const offset = Number.parseInt(query.offset || '0', 10) || 0;
+  const page = quotes.slice(offset, offset + 50);
+
+  const results = page.map((quote, index) => ({
+    type: 'article',
+    id: String(offset + index),
+    title: quote,
+    description: 'Цитата из Стейтем Цитатника',
+    input_message_content: {
+      message_text: quote
+    }
+  }));
+
+  const nextOffset = offset + page.length;
+
+  try {
+    await bot.answerInlineQuery(query.id, results, {
+      cache_time: 1,
+      is_personal: true,
+      next_offset: nextOffset < quotes.length
+        ? String(nextOffset)
+        : ''
+    });
+  } catch (error) {
+    console.error('Ошибка Inline Mode:', error.message);
+  }
+});
+
 const keyboard = {
   reply_markup: {
     inline_keyboard: [
@@ -355,6 +398,7 @@ bot.on('callback_query', (query) => {
   const quotes = activeQuotesByChat.get(chatId) || allQuotes;
   sendQuote(chatId, getRandomQuote(chatId, quotes));
 });
+
 bot.on('polling_error', (error) => {
   console.error('Ошибка Telegram polling:', error.message);
 });
@@ -369,4 +413,3 @@ server.listen(process.env.PORT || 3000, '0.0.0.0', () => {
 });
 
 console.log('Стейтем Цитатник запущен!');
-

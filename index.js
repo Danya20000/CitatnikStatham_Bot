@@ -1306,13 +1306,12 @@ bot.on('inline_query', async (query) => {
     .trim();
 
   const words = search.split(' ').filter(Boolean);
-
   let found = [];
 
   if (!search) {
-    // Каждый раз перемешиваем все цитаты
     found = quotes.map((quote, index) => ({ quote, index }));
 
+    // Перемешиваем цитаты случайным образом
     for (let i = found.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [found[i], found[j]] = [found[j], found[i]];
@@ -1356,7 +1355,9 @@ bot.on('inline_query', async (query) => {
     id: String(index),
     title: quote.slice(0, 250),
     input_message_content: {
-      message_text: quote
+      message_text:
+        quote.replace(/\s*\(с\)\s*Джейсон Стетхем\s*$/i, '').trim() +
+        '\n\n(с) Джейсон Стетхем'
     }
   }));
 
@@ -1365,6 +1366,7 @@ bot.on('inline_query', async (query) => {
       type: 'article',
       id: 'not-found',
       title: 'Ничего не найдено 😢',
+      description: 'Попробуй другое слово',
       input_message_content: {
         message_text: 'Стейтем пока не нашёл цитату по этому запросу 😎'
       }
@@ -1376,6 +1378,10 @@ bot.on('inline_query', async (query) => {
       cache_time: 0,
       is_personal: true
     });
+  } catch (error) {
+    console.error('Ошибка Inline Query:', error);
+  }
+});
   } catch (error) {
     console.error('Ошибка Inline Query:', error);
   }

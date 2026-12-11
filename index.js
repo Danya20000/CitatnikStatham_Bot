@@ -270,6 +270,7 @@ const allQuotes = Object.values(categories).flatMap(category => category.quotes)
   .concat(fallbackQuotes);
 
 const lastQuoteByChat = new Map();
+const activeQuotesByChat = new Map();
 
 function getRandomQuote(chatId, list = allQuotes) {
   let quote = list[Math.floor(Math.random() * list.length)];
@@ -322,7 +323,8 @@ bot.onText(/\/start/, (msg) => {
 });
 
 bot.onText(/\/random/, (msg) => {
-  sendQuote(msg.chat.id, getRandomQuote(msg.chat.id));
+  activeQuotesByChat.set(msg.chat.id, allQuotes);
+  sendQuote(msg.chat.id, getRandomQuote(msg.chat.id, allQuotes));
 });
 
 bot.onText(/\/help/, (msg) => {
@@ -341,6 +343,7 @@ bot.on('message', (msg) => {
   if (!msg.text || msg.text.startsWith('/')) return;
 
   const quotes = findQuotes(msg.text);
+  activeQuotesByChat.set(msg.chat.id, quotes);
   sendQuote(msg.chat.id, getRandomQuote(msg.chat.id, quotes));
 });
 
@@ -349,15 +352,9 @@ bot.on('callback_query', (query) => {
 
   bot.answerCallbackQuery(query.id);
 
-  if (query.data === 'more') {
-    // Повторно используем тему предыдущего сообщения,
-    // если её можно определить по последнему тексту пользователя.
-    sendQuote(chatId, getRandomQuote(chatId));
-  } else {
-    sendQuote(chatId, getRandomQuote(chatId));
-  }
+  const quotes = activeQuotesByChat.get(chatId) || allQuotes;
+  sendQuote(chatId, getRandomQuote(chatId, quotes));
 });
-
 bot.on('polling_error', (error) => {
   console.error('Ошибка Telegram polling:', error.message);
 });

@@ -1293,11 +1293,34 @@ const quotes = [
 ];
 
 
-
 const bot = new TelegramBot(TOKEN, { polling: true });
 
-// Поиск цитат через @CitatnikStatham_Bot в любых чатах
+// Диагностика подключения Telegram
+bot.on('polling_error', (error) => {
+  console.error('TELEGRAM POLLING ERROR:', error.message);
+});
 
+bot.getMe()
+  .then(me => {
+    console.log('TELEGRAM CONNECTED:', me.username);
+  })
+  .catch(error => {
+    console.error('TELEGRAM CONNECTION ERROR:', error.message);
+  });
+
+// Обработчик команды /start
+bot.onText(/\/start/, async (msg) => {
+  try {
+    await bot.sendMessage(
+      msg.chat.id,
+      'Привет! 😎 Стейтем снова на связи! Ищи цитаты через @CitatnikStatham_Bot'
+    );
+  } catch (error) {
+    console.error('Ошибка команды START:', error.message);
+  }
+});
+
+// Поиск цитат через @CitatnikStatham_Bot в любых чатах
 bot.on('inline_query', async (query) => {
   const search = (query.query || '')
     .toLowerCase()
@@ -1319,6 +1342,7 @@ bot.on('inline_query', async (query) => {
     }
 
     found = found.slice(0, 50);
+
   } else {
     found = quotes
       .map((quote, index) => ({ quote, index }))
@@ -1383,7 +1407,7 @@ bot.on('inline_query', async (query) => {
       is_personal: true
     });
   } catch (error) {
-    console.error('Ошибка Inline Query:', error);
+    console.error('Ошибка Inline Query:', error.message);
   }
 });
 
@@ -1401,3 +1425,7 @@ http.createServer((req, res) => {
 
 console.log(`Загружено цитат: ${quotes.length}`);
 console.log('Бот запущен');
+
+
+
+        

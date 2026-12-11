@@ -1293,6 +1293,7 @@ const quotes = [
 ];
 
 
+
 const bot = new TelegramBot(TOKEN, { polling: true });
 
 // Поиск цитат через @CitatnikStatham_Bot в любых чатах
@@ -1356,7 +1357,10 @@ bot.on('inline_query', async (query) => {
     title: quote.slice(0, 250),
     input_message_content: {
       message_text:
-        quote.replace(/\s*\(с\)\s*Джейсон Стетхем\s*$/i, '').trim() +
+        quote
+          .replace(/\s*\(с\)\s*Джейсон Стетхем\s*$/i, '')
+          .trim()
+          .replace(/\s*-\s*/g, ' — ') +
         '\n\n(с) Джейсон Стетхем'
     }
   }));
@@ -1382,6 +1386,7 @@ bot.on('inline_query', async (query) => {
     console.error('Ошибка Inline Query:', error);
   }
 });
+
 // HTTP-сервер для Render
 const PORT = process.env.PORT || 3000;
 

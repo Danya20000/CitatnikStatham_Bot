@@ -1,6 +1,4 @@
 const TelegramBot = require('node-telegram-bot-api');
-const http = require('http');
-const crypto = require('crypto');
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 if (!TOKEN) {
@@ -8,11 +6,7 @@ if (!TOKEN) {
   process.exit(1);
 }
 
-// Все 941 цитата встроены прямо в этот файл.
 const quotes = [
-Ниже — **чистый список цитат** со страниц 1–14, которые вы присылали. Я **не добавлял** ничего от себя: только цитаты в том виде, как они опубликованы на сайте, с автором **«(с) Джейсон Стетхем»** в конце каждой. Полные дубликаты, встречавшиеся более одного раза, оставлены **один раз**.
-
-String[] quotes = {
     "«Такси не работает хожу пешком быстрее чем водители» (с) Джейсон Стетхем",
     "«За двумя зайцами воробей с яйцами» (с) Джейсон Стетхем",
     "«Нельзя бывает только для тех, кто спрашивает» (с) Джейсон Стетхем",
@@ -1298,182 +1292,41 @@ String[] quotes = {
 ];
 
 const bot = new TelegramBot(TOKEN, { polling: true });
-const sessions = new Map();
 
-function normalize(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function randomQuote() {
+  return quotes[Math.floor(Math.random() * quotes.length)];
 }
 
-function findQuotes(query) {
-  const q = normalize(query);
-  if (!q) return [];
-
-  // Сначала ищем точную фразу как часть цитаты.
-  const phraseMatches = quotes.filter(quote => normalize(quote).includes(q));
-  if (phraseMatches.length) return phraseMatches;
-
-  // Если фраза целиком не найдена — ищем цитаты, содержащие все слова запроса.
-  const words = [...new Set(q.split(' ').filter(Boolean))];
-  return quotes.filter(quote => {
-    const normalizedQuote = normalize(quote);
-    return words.every(word => normalizedQuote.includes(word));
-  });
-}
-
-function makeSession(items) {
-  const id = crypto.randomBytes(6).toString('hex');
-  sessions.set(id, items);
-  // Не даём временным результатам бесконечно накапливаться.
-  if (sessions.size > 500) {
-    const oldestId = sessions.keys().next().value;
-    sessions.delete(oldestId);
-  }
-  return id;
-}
-
-function keyboard(sessionId, nextOffset) {
-  const rows = [];
-  if (nextOffset < (sessions.get(sessionId) || []).length) {
-    rows.push([{
-      text: 'Ещё из поиска ➡️',
-      callback_data: `more|${sessionId}|${nextOffset}`
-    }]);
-  }
-  rows.push([{ text: 'Случайная 🎲', callback_data: 'random' }]);
-  return { inline_keyboard: rows };
-}
-
-async function sendPage(chatId, items, sessionId, offset, heading) {
-  if (!items.length || offset >= items.length) {
-    await bot.sendMessage(chatId, 'Больше цитат по этому запросу нет 😎');
-    return;
-  }
-  const quote = items[offset];
-  const nextOffset = offset + 1;
-  const text = `${heading}\n\n${quote}\n\nПоказано: ${nextOffset} из ${items.length}`;
-  await bot.sendMessage(chatId, text, {
-    reply_markup: keyboard(sessionId, nextOffset)
-  });
-}
-
-async function sendRandom(chatId) {
-  const shuffled = [...quotes];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  const id = makeSession(shuffled);
-  await sendPage(chatId, shuffled, id, 0, 'Случайная цитата 🎲');
-}
-
-bot.onText(/^\/start(?:@\w+)?$/, async msg => {
-  await bot.sendMessage(
+bot.onText(/\/start/, (msg) => {
+  bot.sendMessage(
     msg.chat.id,
-    'Здарова! Я Стейтем Цитатник 😎\n\nНапиши слово или фразу — найду подходящие цитаты.\nКоманды: /random — случайная цитата, /help — помощь.'
+    'Привет! Я бот с цитатами Джейсона Стетхема.\n\n' +
+      'Команды:\n' +
+      '/quote — случайная цитата\n' +
+      'или просто напиши что-нибудь — пришлю цитату.'
   );
 });
 
-bot.onText(/^\/help(?:@\w+)?$/, async msg => {
-  await bot.sendMessage(
-    msg.chat.id,
-    'Как пользоваться:\n• Напиши слово или фразу — я найду совпадения.\n• «Ещё из поиска ➡️» покажет следующую цитату.\n• «Случайная 🎲» выдаст случайные цитаты по очереди.\n• Команда /random тоже выдаёт случайную цитату.'
-  );
+bot.onText(/\/quote/, (msg) => {
+  bot.sendMessage(msg.chat.id, randomQuote());
 });
 
-bot.onText(/^\/random(?:@\w+)?$/, async msg => {
-  await sendRandom(msg.chat.id);
+bot.on('message', (msg) => {
+  const text = msg.text || '';
+  if (text.startsWith('/')) return; // команды обработаны выше
+  bot.sendMessage(msg.chat.id, randomQuote());
 });
 
-bot.on('message', async msg => {
-  if (!msg.text || msg.text.startsWith('/')) return;
-  const results = findQuotes(msg.text);
-  if (!results.length) {
-    await bot.sendMessage(msg.chat.id, 'Ничего не нашёл 😎 Попробуй другое слово или фразу.');
-    return;
-  }
-  const id = makeSession(results);
-  await sendPage(msg.chat.id, results, id, 0, `Нашёл цитат: ${results.length}`);
-});
-
-bot.on('callback_query', async query => {
-  const chatId = query.message && query.message.chat.id;
-  const data = query.data || '';
-
-  try {
-    if (data === 'random') {
-      await bot.answerCallbackQuery(query.id);
-      if (chatId) await sendRandom(chatId);
-      return;
-    }
-
-    const match = data.match(/^more\|([a-f0-9]+)\|(\d+)$/);
-    if (!match) {
-      await bot.answerCallbackQuery(query.id);
-      return;
-    }
-
-    const [, id, offsetText] = match;
-    const items = sessions.get(id);
-    const offset = Number(offsetText);
-
-    if (!items) {
-      await bot.answerCallbackQuery(query.id, {
-        text: 'Список устарел. Сделай поиск ещё раз.'
-      });
-      return;
-    }
-
-    await bot.answerCallbackQuery(query.id);
-    if (chatId) {
-      await sendPage(chatId, items, id, offset, 'Продолжаем 😎');
-    }
-  } catch (error) {
-    console.error('Ошибка обработки кнопки:', error.message);
-  }
-});
-
-// Поиск через режим inline: @CitatnikStatham_Bot слово или фраза
-bot.on('inline_query', async query => {
-  const queryText = query.query || '';
-  const offset = Math.max(0, Number.parseInt(query.offset || '0', 10) || 0);
-  const results = findQuotes(queryText);
-  const page = results.slice(offset, offset + 50);
-
-  const inlineResults = page.map((quote, index) => ({
-    type: 'article',
-    id: String(offset + index),
-    title: quote.length > 90 ? quote.slice(0, 87) + '...' : quote,
-    description: `Цитата ${offset + index + 1} из ${results.length}`,
-    input_message_content: { message_text: quote }
-  }));
-
-  try {
-    await bot.answerInlineQuery(query.id, inlineResults, {
-      cache_time: 0,
-      is_personal: true,
-      next_offset: offset + 50 < results.length ? String(offset + 50) : ''
-    });
-  } catch (error) {
-    console.error('Ошибка inline-поиска:', error.message);
-  }
-});
-
-bot.on('polling_error', error => {
-  console.error('Ошибка Telegram polling:', error.message);
-});
-
-const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Стейтем Цитатник работает!');
-});
-
+// Простой HTTP-сервер, чтобы хостинги (Render/Railway и т.п.) видели живой процесс
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`HTTP-сервер запущен на порту ${PORT}`);
-  console.log(`Загружено цитат: ${quotes.length}`);
-});
+http
+  .createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bot is running');
+  })
+  .listen(PORT, () => {
+    console.log(`HTTP server listening on port ${PORT}`);
+  });
+
+console.log(`Загружено цитат: ${quotes.length}`);
+console.log('Бот запущен');

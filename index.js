@@ -1382,3 +1382,17 @@ bot.on('inline_query', async (query) => {
     console.error('Ошибка Inline Query:', error);
   }
 });
+// HTTP-сервер для Render
+const PORT = process.env.PORT || 3000;
+
+http.createServer((req, res) => {
+  res.writeHead(200, {
+    'Content-Type': 'text/plain; charset=utf-8'
+  });
+  res.end('Bot is running');
+}).listen(PORT, '0.0.0.0', () => {
+  console.log(`HTTP server listening on port ${PORT}`);
+});
+
+console.log(`Загружено цитат: ${quotes.length}`);
+console.log('Бот запущен');
